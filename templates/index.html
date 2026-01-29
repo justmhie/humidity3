@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sensor Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <h1>ESP32 Sensor Dashboard</h1>
+
+    <div class="grid">
+        <div class="card" id="temp">
+            <h2>Temperature</h2>
+            <p id="tempVal">--</p>
+            <span id="tempAlert"></span>
+        </div>
+
+        <div class="card" id="gas">
+            <h2>Gas Level</h2>
+            <p id="gasVal">--</p>
+            <span id="gasAlert"></span>
+        </div>
+
+        <div class="card" id="hum">
+            <h2>Humidity</h2>
+            <p id="humVal">--</p>
+            <span id="humAlert"></span>
+        </div>
+    </div>
+    <canvas id="chart" height="120"></canvas>
+
+<script>
+async function fetchData() {
+    const res = await fetch('/data');
+    const json = await res.json();
+    if (!json.data) return;
+
+    document.getElementById('tempVal').innerText = json.data.temp_c + " °C";
+    document.getElementById('gasVal').innerText = json.data.gas + " %";
+    document.getElementById('humVal').innerText = json.data.humidity + " %";
+
+    setAlert('temp', json.alerts.temp);
+    setAlert('gas', json.alerts.gas);
+    setAlert('hum', json.alerts.humidity);
+}
+
+function setAlert(id, level) {
+    const card = document.getElementById(id);
+    const label = document.getElementById(id + 'Alert');
+
+    card.className = 'card ' + level;
+    label.innerText = level.toUpperCase();
+}
+
+setInterval(fetchData, 1000);
+fetchData();
+</script>
+
+<script>
+const ctx = document.getElementById('chart');
+const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: 'Temp (°C)', data: [], borderWidth: 2 },
+            { label: 'Gas (%)', data: [], borderWidth: 2 },
+            { label: 'Humidity (%)', data: [], borderWidth: 2 }
+        ]
+    },
+    options: {
+        responsive: true,
+        animation: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                grace: '10%'   // ✅ AUTO ZOOM-OUT
+            }
+        }
+    }
+});
+
+async function fetchHistory() {
+    const res = await fetch('/history');
+    const d = await res.json();
+
+    chart.data.labels = d.time;
+    chart.data.datasets[0].data = d.temp_c;
+    chart.data.datasets[1].data = d.gas;
+    chart.data.datasets[2].data = d.humidity;
+    chart.update();
+}
+
+setInterval(fetchHistory, 1000);
+fetchHistory();
+</script>
+
+</body>
+</html>
